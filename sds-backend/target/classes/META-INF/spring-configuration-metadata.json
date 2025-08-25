@@ -1,0 +1,89 @@
+{
+  "groups": [
+    {
+      "name": "sds.redis",
+      "type": "com.sds.backend.config.RedisConfig",
+      "sourceType": "com.sds.backend.config.RedisConfig"
+    },
+    {
+      "name": "sds.redis.pool",
+      "type": "com.sds.backend.config.RedisConfig$Pool",
+      "sourceType": "com.sds.backend.config.RedisConfig",
+      "sourceMethod": "getPool()"
+    }
+  ],
+  "properties": [
+    {
+      "name": "sds.redis.database",
+      "type": "java.lang.Integer",
+      "sourceType": "com.sds.backend.config.RedisConfig",
+      "defaultValue": 0
+    },
+    {
+      "name": "sds.redis.host",
+      "type": "java.lang.String",
+      "sourceType": "com.sds.backend.config.RedisConfig",
+      "defaultValue": "localhost"
+    },
+    {
+      "name": "sds.redis.password",
+      "type": "java.lang.String",
+      "sourceType": "com.sds.backend.config.RedisConfig"
+    },
+    {
+      "name": "sds.redis.pool.max-active",
+      "type": "java.lang.Integer",
+      "sourceType": "com.sds.backend.config.RedisConfig$Pool",
+      "defaultValue": 20
+    },
+    {
+      "name": "sds.redis.pool.max-idle",
+      "type": "java.lang.Integer",
+      "sourceType": "com.sds.backend.config.RedisConfig$Pool",
+      "defaultValue": 10
+    },
+    {
+      "name": "sds.redis.pool.max-wait",
+      "type": "java.lang.Long",
+      "sourceType": "com.sds.backend.config.RedisConfig$Pool",
+      "defaultValue": 3000
+    },
+    {
+      "name": "sds.redis.pool.min-idle",
+      "type": "java.lang.Integer",
+      "sourceType": "com.sds.backend.config.RedisConfig$Pool",
+      "defaultValue": 2
+    },
+    {
+      "name": "sds.redis.pool.test-on-borrow",
+      "type": "java.lang.Boolean",
+      "sourceType": "com.sds.backend.config.RedisConfig$Pool",
+      "defaultValue": true
+    },
+    {
+      "name": "sds.redis.pool.test-on-return",
+      "type": "java.lang.Boolean",
+      "sourceType": "com.sds.backend.config.RedisConfig$Pool",
+      "defaultValue": false
+    },
+    {
+      "name": "sds.redis.pool.test-while-idle",
+      "type": "java.lang.Boolean",
+      "sourceType": "com.sds.backend.config.RedisConfig$Pool",
+      "defaultValue": true
+    },
+    {
+      "name": "sds.redis.port",
+      "type": "java.lang.Integer",
+      "sourceType": "com.sds.backend.config.RedisConfig",
+      "defaultValue": 6379
+    },
+    {
+      "name": "sds.redis.timeout",
+      "type": "java.lang.Integer",
+      "sourceType": "com.sds.backend.config.RedisConfig",
+      "defaultValue": 5000
+    }
+  ],
+  "hints": []
+}

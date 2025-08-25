@@ -1,0 +1,36 @@
+services:
+  # Development overrides for SDS Backend
+  sds-backend:
+    environment:
+      - LOGGING_LEVEL_ROOT=DEBUG
+      - SPRING_PROFILES_ACTIVE=docker,dev
+    volumes:
+      # Mount source code for hot reload (if using Spring Boot DevTools)
+      - ./sds-backend/src:/app/src:ro
+    ports:
+      # Expose debug port for remote debugging
+      - "5005:5005"
+    command: >
+      sh -c "java -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005 
+             $$JAVA_OPTS -jar app.jar"
+
+  # Development overrides for coprocessors
+  coprocessor-1:
+    environment:
+      - LOGGING_LEVEL_ROOT=DEBUG
+      - TOTAL_SLOTS=20  # Reduced for development
+
+  coprocessor-2:
+    environment:
+      - LOGGING_LEVEL_ROOT=DEBUG
+      - TOTAL_SLOTS=20  # Reduced for development
+
+  coprocessor-3:
+    environment:
+      - LOGGING_LEVEL_ROOT=DEBUG
+      - TOTAL_SLOTS=20  # Reduced for development
+
+  # Redis development overrides
+  redis:
+    ports:
+      - "6379:6379"  # Expose Redis port for external access

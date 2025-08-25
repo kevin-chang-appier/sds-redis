@@ -1,0 +1,85 @@
+# Production Docker Compose configuration
+# Use with: docker-compose -f docker-compose.yml -f docker-compose.prod.yml up
+
+version: '3.8'
+
+services:
+  redis:
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+    volumes:
+      - redis_prod_data:/data
+    restart: always
+
+  sds-backend:
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1.0'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
+    environment:
+      - LOGGING_LEVEL_ROOT=WARN
+      - SPRING_PROFILES_ACTIVE=docker,prod
+      - JAVA_OPTS=-Xmx768m -Xms512m -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0
+    restart: always
+    # Remove debug port exposure
+    ports:
+      - "8080:8080"
+
+  coprocessor-1:
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+    environment:
+      - LOGGING_LEVEL_ROOT=WARN
+      - TOTAL_SLOTS=40
+      - JAVA_OPTS=-Xmx384m -Xms256m -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0
+    restart: always
+
+  coprocessor-2:
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+    environment:
+      - LOGGING_LEVEL_ROOT=WARN
+      - TOTAL_SLOTS=40
+      - JAVA_OPTS=-Xmx384m -Xms256m -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0
+    restart: always
+
+  coprocessor-3:
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+    environment:
+      - LOGGING_LEVEL_ROOT=WARN
+      - TOTAL_SLOTS=40
+      - JAVA_OPTS=-Xmx384m -Xms256m -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0
+    restart: always
+
+volumes:
+  redis_prod_data:
+    driver: local

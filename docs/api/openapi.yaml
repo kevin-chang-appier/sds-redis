@@ -1,0 +1,1307 @@
+openapi: 3.0.3
+info:
+  title: Service Discovery System (SDS) API
+  description: |
+    The Service Discovery System (SDS) provides a distributed service registry with automatic node registration, 
+    heartbeat monitoring, capacity reporting, and task scheduling capabilities. This API enables applications 
+    to register themselves, discover other services, and coordinate task execution across a cluster.
+    
+    ## Key Features
+    - Automatic node registration and deregistration
+    - Real-time heartbeat monitoring with 30-second timeout
+    - Dynamic capacity reporting with slot-based resource management
+    - Task scheduling and assignment with atomic slot reservation
+    - Maintenance mode support for operational flexibility
+    - High availability through Redis backend storage
+    
+    ## Authentication
+    Currently, the API does not require authentication. In production deployments, consider implementing 
+    appropriate security measures such as API keys, JWT tokens, or network-level security.
+    
+  version: 1.0.0
+  contact:
+    name: SDS Development Team
+    email: sds-support@example.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local development server
+  - url: https://sds-backend:8080/api/v1
+    description: Docker Compose environment
+
+paths:
+  /nodes:
+    post:
+      summary: Register a new node
+      description: |
+        Registers a new service node with the SDS. The node will be assigned a unique identifier 
+        and will be available for service discovery. After registration, the node should send 
+        regular heartbeats to maintain its active status.
+      operationId: registerNode
+      tags:
+        - Node Management
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterNodeRequest'
+            examples:
+              coprocessor:
+                summary: Coprocessor node registration
+                value:
+                  hostname: "coprocessor-01"
+                  ipAddress: "192.168.1.100"
+                  serviceType: "coprocessor"
+                  metadata:
+                    total_slots: 40
+                    free_slots: 40
+                    cpu_usage: 0.1
+                    memory_usage: 0.2
+              web_service:
+                summary: Web service registration
+                value:
+                  hostname: "web-server-01"
+                  ipAddress: "192.168.1.101"
+                  serviceType: "web-api"
+                  metadata:
+                    port: 8080
+                    version: "1.2.3"
+      responses:
+        '201':
+          description: Node registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterNodeResponse'
+              example:
+                nodeId: "node-12345-abcde"
+                success: true
+                message: "Node registered successfully"
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterNodeResponse'
+              example:
+                nodeId: null
+                success: false
+                message: "Invalid service type"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterNodeResponse'
+              example:
+                nodeId: null
+                success: false
+                message: "Internal server error: Redis connection failed"
+
+    get:
+      summary: Get all nodes
+      description: |
+        Retrieves a list of all registered nodes, optionally filtered by service type. 
+        This endpoint returns both active and inactive nodes unless filtered.
+      operationId: getNodes
+      tags:
+        - Node Management
+      parameters:
+        - name: serviceType
+          in: query
+          description: Filter nodes by service type
+          required: false
+          schema:
+            type: string
+          example: "coprocessor"
+      responses:
+        '200':
+          description: List of nodes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Node'
+        '500':
+          description: Internal server error
+
+  /nodes/{nodeId}:
+    get:
+      summary: Get a specific node
+      description: Retrieves detailed information about a specific node by its ID.
+      operationId: getNode
+      tags:
+        - Node Management
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          description: Unique identifier of the node
+          schema:
+            type: string
+          example: "node-12345-abcde"
+      responses:
+        '200':
+          description: Node details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Node'
+        '404':
+          description: Node not found
+        '500':
+          description: Internal server error
+
+    delete:
+      summary: Deregister a node
+      description: |
+        Removes a node from the service registry. The node will no longer appear in 
+        service discovery results and any pending task assignments will be cancelled.
+      operationId: deregisterNode
+      tags:
+        - Node Management
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          description: Unique identifier of the node to deregister
+          schema:
+            type: string
+          example: "node-12345-abcde"
+      responses:
+        '204':
+          description: Node deregistered successfully
+        '404':
+          description: Node not found
+        '500':
+          description: Internal server error
+
+  /nodes/{nodeId}/heartbeat:
+    post:
+      summary: Send heartbeat
+      description: |
+        Updates the node's last heartbeat timestamp and optionally reports capacity metrics. 
+        Nodes must send heartbeats every 10 seconds to maintain active status. If no heartbeat 
+        is received for 30 seconds, the node will be marked as inactive.
+      operationId: updateHeartbeat
+      tags:
+        - Node Management
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          description: Unique identifier of the node
+          schema:
+            type: string
+          example: "node-12345-abcde"
+      requestBody:
+        required: false
+        description: Optional capacity metrics to include with heartbeat
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CapacityMetrics'
+            example:
+              freeSlots: 25
+              totalSlots: 40
+              cpuUsage: 0.65
+              memoryUsage: 0.45
+      responses:
+        '200':
+          description: Heartbeat processed successfully
+        '404':
+          description: Node not found
+        '500':
+          description: Internal server error
+
+  /nodes/{nodeId}/capacity:
+    put:
+      summary: Update node capacity
+      description: |
+        Updates the capacity metrics for a specific node. This endpoint is used to report 
+        changes in available slots, CPU usage, and memory usage.
+      operationId: updateCapacity
+      tags:
+        - Node Management
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          description: Unique identifier of the node
+          schema:
+            type: string
+          example: "node-12345-abcde"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CapacityMetrics'
+            example:
+              freeSlots: 30
+              totalSlots: 40
+              cpuUsage: 0.55
+              memoryUsage: 0.40
+      responses:
+        '200':
+          description: Capacity updated successfully
+        '400':
+          description: Invalid capacity metrics
+        '404':
+          description: Node not found
+        '500':
+          description: Internal server error
+
+  /nodes/{nodeId}/maintenance:
+    get:
+      summary: Get maintenance mode status
+      description: Retrieves the current maintenance mode status for a node.
+      operationId: getMaintenanceMode
+      tags:
+        - Node Management
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          description: Unique identifier of the node
+          schema:
+            type: string
+          example: "node-12345-abcde"
+      responses:
+        '200':
+          description: Maintenance mode status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceModeResponse'
+        '404':
+          description: Node not found
+        '500':
+          description: Internal server error
+
+    put:
+      summary: Set maintenance mode
+      description: |
+        Enables or disables maintenance mode for a node. Nodes in maintenance mode are 
+        excluded from new task assignments but can continue executing existing tasks.
+      operationId: setMaintenanceMode
+      tags:
+        - Node Management
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          description: Unique identifier of the node
+          schema:
+            type: string
+          example: "node-12345-abcde"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceModeRequest'
+            examples:
+              enable:
+                summary: Enable maintenance mode
+                value:
+                  maintenanceMode: true
+                  reason: "Scheduled maintenance for system updates"
+              disable:
+                summary: Disable maintenance mode
+                value:
+                  maintenanceMode: false
+                  reason: "Maintenance completed"
+      responses:
+        '200':
+          description: Maintenance mode updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceModeResponse'
+        '404':
+          description: Node not found
+        '500':
+          description: Internal server error
+
+  /discovery/services:
+    get:
+      summary: Get available service types
+      description: |
+        Returns a list of all available service types that have at least one active, 
+        non-maintenance node registered.
+      operationId: getAvailableServices
+      tags:
+        - Service Discovery
+      responses:
+        '200':
+          description: List of available service types
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+              example: ["coprocessor", "web-api", "database", "cache"]
+        '500':
+          description: Internal server error
+
+  /discovery/services/{serviceType}:
+    get:
+      summary: Discover nodes by service type
+      description: |
+        Discovers all nodes of a specific service type. By default, only active nodes 
+        not in maintenance mode are returned. Use query parameters to include inactive 
+        or maintenance nodes.
+      operationId: discoverServiceNodes
+      tags:
+        - Service Discovery
+      parameters:
+        - name: serviceType
+          in: path
+          required: true
+          description: Type of service to discover
+          schema:
+            type: string
+          example: "coprocessor"
+        - name: includeInactive
+          in: query
+          description: Include inactive nodes in results
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - name: includeMaintenance
+          in: query
+          description: Include nodes in maintenance mode
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - name: sortBy
+          in: query
+          description: Sort results by field
+          required: false
+          schema:
+            type: string
+            enum: [hostname, capacity, freeslots, utilization, registered]
+        - name: sortOrder
+          in: query
+          description: Sort order
+          required: false
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+      responses:
+        '200':
+          description: List of discovered nodes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Node'
+        '500':
+          description: Internal server error
+
+  /discovery/nodes/{nodeId}:
+    get:
+      summary: Get detailed node information
+      description: Retrieves comprehensive information about a specific node for service discovery.
+      operationId: getNodeDetails
+      tags:
+        - Service Discovery
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          description: Unique identifier of the node
+          schema:
+            type: string
+          example: "node-12345-abcde"
+      responses:
+        '200':
+          description: Node details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Node'
+        '404':
+          description: Node not found
+        '500':
+          description: Internal server error
+
+  /discovery/capacity:
+    get:
+      summary: Find nodes with available capacity
+      description: |
+        Discovers nodes that have sufficient available capacity for task assignment. 
+        Useful for finding nodes that can accept new work.
+      operationId: findNodesWithCapacity
+      tags:
+        - Service Discovery
+      parameters:
+        - name: serviceType
+          in: query
+          description: Filter by service type
+          required: false
+          schema:
+            type: string
+          example: "coprocessor"
+        - name: minFreeSlots
+          in: query
+          description: Minimum number of free slots required
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: sortBy
+          in: query
+          description: Sort results by field
+          required: false
+          schema:
+            type: string
+            enum: [hostname, capacity, freeslots, utilization, registered]
+            default: capacity
+        - name: sortOrder
+          in: query
+          description: Sort order
+          required: false
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        '200':
+          description: List of nodes with available capacity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Node'
+        '500':
+          description: Internal server error
+
+  /discovery/health:
+    get:
+      summary: Get cluster health summary
+      description: |
+        Provides an overview of the entire cluster's health, including node counts, 
+        capacity utilization, and overall system status.
+      operationId: getClusterHealth
+      tags:
+        - Service Discovery
+      responses:
+        '200':
+          description: Cluster health summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterHealthSummary'
+        '500':
+          description: Internal server error
+
+  /tasks/assign:
+    post:
+      summary: Assign a task to a node
+      description: |
+        Assigns a task to an available coprocessor node with sufficient capacity. 
+        The system will automatically select the best available node and reserve 
+        the required slots atomically.
+      operationId: assignTask
+      tags:
+        - Task Scheduling
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskAssignmentRequest'
+            examples:
+              basic_task:
+                summary: Basic task assignment
+                value:
+                  taskId: "task-789-xyz"
+                  requiredSlots: 5
+                  serviceType: "coprocessor"
+              preferred_node:
+                summary: Task with preferred node
+                value:
+                  taskId: "task-456-abc"
+                  requiredSlots: 10
+                  serviceType: "coprocessor"
+                  preferredNodeId: "node-12345-abcde"
+      responses:
+        '200':
+          description: Task assigned successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskAssignmentResponse'
+        '409':
+          description: Insufficient capacity available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                errorCode: "INSUFFICIENT_CAPACITY"
+                message: "No nodes available with 15 free slots"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /tasks/assignments:
+    get:
+      summary: Get all task assignments
+      description: |
+        Retrieves a list of task assignments, optionally filtered by node ID, 
+        task ID, or assignment status.
+      operationId: getAllAssignments
+      tags:
+        - Task Scheduling
+      parameters:
+        - name: nodeId
+          in: query
+          description: Filter by node ID
+          required: false
+          schema:
+            type: string
+        - name: taskId
+          in: query
+          description: Filter by task ID
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          description: Filter by assignment status
+          required: false
+          schema:
+            $ref: '#/components/schemas/TaskAssignmentStatus'
+      responses:
+        '200':
+          description: List of task assignments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TaskAssignment'
+        '500':
+          description: Internal server error
+
+  /tasks/assignments/{assignmentId}:
+    get:
+      summary: Get specific task assignment
+      description: Retrieves details of a specific task assignment by its ID.
+      operationId: getAssignment
+      tags:
+        - Task Scheduling
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          description: Unique identifier of the task assignment
+          schema:
+            type: string
+          example: "assignment-123-def"
+      responses:
+        '200':
+          description: Task assignment details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskAssignment'
+        '404':
+          description: Assignment not found
+        '500':
+          description: Internal server error
+
+  /tasks/assignments/{assignmentId}/status:
+    put:
+      summary: Update assignment status
+      description: Updates the status of a task assignment with an optional message.
+      operationId: updateAssignmentStatus
+      tags:
+        - Task Scheduling
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          description: Unique identifier of the task assignment
+          schema:
+            type: string
+          example: "assignment-123-def"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusUpdateRequest'
+            example:
+              status: "RUNNING"
+              message: "Task execution started successfully"
+      responses:
+        '200':
+          description: Status updated successfully
+        '404':
+          description: Assignment not found
+        '500':
+          description: Internal server error
+
+  /tasks/capacity/{nodeId}:
+    get:
+      summary: Check node capacity
+      description: |
+        Checks if a specific node has sufficient capacity to handle a task 
+        with the specified slot requirements.
+      operationId: checkNodeCapacity
+      tags:
+        - Task Scheduling
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          description: Unique identifier of the node
+          schema:
+            type: string
+          example: "node-12345-abcde"
+        - name: requiredSlots
+          in: query
+          required: true
+          description: Number of slots required for the task
+          schema:
+            type: integer
+            minimum: 1
+          example: 5
+      responses:
+        '200':
+          description: Capacity check result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapacityCheckResponse'
+        '500':
+          description: Internal server error
+
+  /tasks/cluster/capacity:
+    get:
+      summary: Get cluster capacity summary
+      description: |
+        Provides an overview of the cluster's total capacity, including available 
+        slots across all nodes of a specific service type.
+      operationId: getClusterCapacity
+      tags:
+        - Task Scheduling
+      parameters:
+        - name: serviceType
+          in: query
+          description: Filter by service type
+          required: false
+          schema:
+            type: string
+          example: "coprocessor"
+      responses:
+        '200':
+          description: Cluster capacity summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterCapacitySummary'
+        '500':
+          description: Internal server error
+
+  /tasks/assignments/{assignmentId}/confirm:
+    post:
+      summary: Confirm task assignment
+      description: |
+        Confirms that a task assignment has been accepted and will be executed. 
+        This finalizes the slot reservation.
+      operationId: confirmAssignment
+      tags:
+        - Task Scheduling
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          description: Unique identifier of the task assignment
+          schema:
+            type: string
+          example: "assignment-123-def"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmationRequest'
+            example:
+              message: "Task accepted and queued for execution"
+      responses:
+        '200':
+          description: Assignment confirmed successfully
+        '400':
+          description: Confirmation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+
+  /tasks/assignments/{assignmentId}/rollback:
+    post:
+      summary: Rollback task assignment
+      description: |
+        Rolls back a task assignment, releasing the reserved slots and making 
+        them available for other tasks.
+      operationId: rollbackAssignment
+      tags:
+        - Task Scheduling
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          description: Unique identifier of the task assignment
+          schema:
+            type: string
+          example: "assignment-123-def"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RollbackRequest'
+            example:
+              reason: "Node became unavailable before task execution"
+      responses:
+        '200':
+          description: Assignment rolled back successfully
+        '400':
+          description: Rollback failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+
+  /tasks/assignments/{assignmentId}/start:
+    post:
+      summary: Start task execution
+      description: Marks a task assignment as started and begins execution.
+      operationId: startTask
+      tags:
+        - Task Scheduling
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          description: Unique identifier of the task assignment
+          schema:
+            type: string
+          example: "assignment-123-def"
+      responses:
+        '200':
+          description: Task started successfully
+        '400':
+          description: Failed to start task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+
+  /tasks/assignments/{assignmentId}/complete:
+    post:
+      summary: Complete task execution
+      description: |
+        Marks a task assignment as completed, releasing the reserved slots 
+        and updating the node's capacity.
+      operationId: completeTask
+      tags:
+        - Task Scheduling
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          description: Unique identifier of the task assignment
+          schema:
+            type: string
+          example: "assignment-123-def"
+      responses:
+        '200':
+          description: Task completed successfully
+        '400':
+          description: Failed to complete task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+
+  /tasks/assignments/{assignmentId}/fail:
+    post:
+      summary: Mark task as failed
+      description: |
+        Marks a task assignment as failed, releasing the reserved slots 
+        and recording the failure reason.
+      operationId: failTask
+      tags:
+        - Task Scheduling
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          description: Unique identifier of the task assignment
+          schema:
+            type: string
+          example: "assignment-123-def"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FailureRequest'
+            example:
+              errorMessage: "Task execution failed due to insufficient memory"
+      responses:
+        '200':
+          description: Task marked as failed successfully
+        '400':
+          description: Failed to mark task as failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+
+components:
+  schemas:
+    RegisterNodeRequest:
+      type: object
+      required:
+        - hostname
+        - ipAddress
+        - serviceType
+      properties:
+        hostname:
+          type: string
+          description: Hostname of the node
+          example: "coprocessor-01"
+        ipAddress:
+          type: string
+          description: IP address of the node
+          example: "192.168.1.100"
+        serviceType:
+          type: string
+          description: Type of service this node provides
+          example: "coprocessor"
+        metadata:
+          type: object
+          description: Additional metadata about the node
+          additionalProperties: true
+          example:
+            total_slots: 40
+            free_slots: 40
+            cpu_usage: 0.1
+            memory_usage: 0.2
+            version: "1.0.0"
+
+    RegisterNodeResponse:
+      type: object
+      properties:
+        nodeId:
+          type: string
+          nullable: true
+          description: Unique identifier assigned to the node
+          example: "node-12345-abcde"
+        success:
+          type: boolean
+          description: Whether the registration was successful
+          example: true
+        message:
+          type: string
+          description: Human-readable message about the registration result
+          example: "Node registered successfully"
+
+    Node:
+      type: object
+      properties:
+        nodeId:
+          type: string
+          description: Unique identifier of the node
+          example: "node-12345-abcde"
+        hostname:
+          type: string
+          description: Hostname of the node
+          example: "coprocessor-01"
+        ipAddress:
+          type: string
+          description: IP address of the node
+          example: "192.168.1.100"
+        serviceType:
+          type: string
+          description: Type of service this node provides
+          example: "coprocessor"
+        metadata:
+          type: object
+          description: Additional metadata about the node
+          additionalProperties: true
+        status:
+          $ref: '#/components/schemas/NodeStatus'
+        lastHeartbeat:
+          type: string
+          format: date-time
+          description: Timestamp of the last heartbeat received
+          example: "2024-01-15T10:30:00"
+        registeredAt:
+          type: string
+          format: date-time
+          description: Timestamp when the node was registered
+          example: "2024-01-15T09:00:00"
+        capacityMetrics:
+          $ref: '#/components/schemas/CapacityMetrics'
+
+    NodeStatus:
+      type: string
+      enum: [ACTIVE, INACTIVE]
+      description: Current status of the node
+      example: "ACTIVE"
+
+    CapacityMetrics:
+      type: object
+      required:
+        - freeSlots
+        - totalSlots
+        - cpuUsage
+        - memoryUsage
+      properties:
+        freeSlots:
+          type: integer
+          minimum: 0
+          description: Number of available slots for task execution
+          example: 25
+        totalSlots:
+          type: integer
+          minimum: 0
+          description: Total number of slots on this node
+          example: 40
+        cpuUsage:
+          type: number
+          format: double
+          minimum: 0.0
+          maximum: 1.0
+          description: CPU utilization as a percentage (0.0 to 1.0)
+          example: 0.65
+        memoryUsage:
+          type: number
+          format: double
+          minimum: 0.0
+          maximum: 1.0
+          description: Memory utilization as a percentage (0.0 to 1.0)
+          example: 0.45
+        lastUpdated:
+          type: string
+          format: date-time
+          description: Timestamp when metrics were last updated
+          example: "2024-01-15T10:30:00"
+
+    MaintenanceModeRequest:
+      type: object
+      required:
+        - maintenanceMode
+      properties:
+        maintenanceMode:
+          type: boolean
+          description: Whether to enable or disable maintenance mode
+          example: true
+        reason:
+          type: string
+          description: Reason for the maintenance mode change
+          example: "Scheduled maintenance for system updates"
+
+    MaintenanceModeResponse:
+      type: object
+      properties:
+        nodeId:
+          type: string
+          description: Unique identifier of the node
+          example: "node-12345-abcde"
+        maintenanceMode:
+          type: boolean
+          description: Current maintenance mode status
+          example: true
+        message:
+          type: string
+          description: Human-readable message about the maintenance status
+          example: "Node is in maintenance mode"
+
+    ClusterHealthSummary:
+      type: object
+      properties:
+        activeNodes:
+          type: integer
+          description: Number of active nodes
+          example: 5
+        inactiveNodes:
+          type: integer
+          description: Number of inactive nodes
+          example: 1
+        maintenanceNodes:
+          type: integer
+          description: Number of nodes in maintenance mode
+          example: 0
+        totalNodes:
+          type: integer
+          description: Total number of registered nodes
+          example: 6
+        totalSlots:
+          type: integer
+          description: Total slots across all nodes
+          example: 200
+        freeSlots:
+          type: integer
+          description: Available slots across all nodes
+          example: 150
+        usedSlots:
+          type: integer
+          description: Currently used slots across all nodes
+          example: 50
+        clusterUtilization:
+          type: number
+          format: double
+          description: Overall cluster utilization (0.0 to 1.0)
+          example: 0.25
+
+    TaskAssignmentRequest:
+      type: object
+      required:
+        - taskId
+        - requiredSlots
+        - serviceType
+      properties:
+        taskId:
+          type: string
+          description: Unique identifier for the task
+          example: "task-789-xyz"
+        requiredSlots:
+          type: integer
+          minimum: 1
+          description: Number of slots required for task execution
+          example: 5
+        serviceType:
+          type: string
+          description: Type of service required for task execution
+          example: "coprocessor"
+        preferredNodeId:
+          type: string
+          description: Optional preferred node for task assignment
+          example: "node-12345-abcde"
+
+    TaskAssignmentResponse:
+      type: object
+      properties:
+        assignmentId:
+          type: string
+          description: Unique identifier for the task assignment
+          example: "assignment-123-def"
+        taskId:
+          type: string
+          description: Unique identifier of the assigned task
+          example: "task-789-xyz"
+        nodeId:
+          type: string
+          description: Unique identifier of the assigned node
+          example: "node-12345-abcde"
+        nodeHostname:
+          type: string
+          description: Hostname of the assigned node
+          example: "coprocessor-01"
+        nodeIpAddress:
+          type: string
+          description: IP address of the assigned node
+          example: "192.168.1.100"
+        requiredSlots:
+          type: integer
+          description: Number of slots reserved for this task
+          example: 5
+        status:
+          $ref: '#/components/schemas/TaskAssignmentStatus'
+        assignedAt:
+          type: string
+          format: date-time
+          description: Timestamp when the task was assigned
+          example: "2024-01-15T10:35:00"
+        message:
+          type: string
+          description: Additional information about the assignment
+          example: "Task assigned successfully"
+
+    TaskAssignment:
+      type: object
+      properties:
+        assignmentId:
+          type: string
+          description: Unique identifier for the task assignment
+          example: "assignment-123-def"
+        taskId:
+          type: string
+          description: Unique identifier of the assigned task
+          example: "task-789-xyz"
+        nodeId:
+          type: string
+          description: Unique identifier of the assigned node
+          example: "node-12345-abcde"
+        requiredSlots:
+          type: integer
+          description: Number of slots reserved for this task
+          example: 5
+        status:
+          $ref: '#/components/schemas/TaskAssignmentStatus'
+        assignedAt:
+          type: string
+          format: date-time
+          description: Timestamp when the task was assigned
+          example: "2024-01-15T10:35:00"
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Timestamp when task execution started
+          example: "2024-01-15T10:36:00"
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Timestamp when task execution completed
+          example: "2024-01-15T10:41:00"
+        message:
+          type: string
+          description: Additional information about the assignment
+          example: "Task completed successfully"
+
+    TaskAssignmentStatus:
+      type: string
+      enum: [ASSIGNED, CONFIRMED, RUNNING, COMPLETED, FAILED, ROLLED_BACK]
+      description: Current status of the task assignment
+      example: "RUNNING"
+
+    StatusUpdateRequest:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          $ref: '#/components/schemas/TaskAssignmentStatus'
+        message:
+          type: string
+          description: Optional message describing the status change
+          example: "Task execution started successfully"
+
+    CapacityCheckResponse:
+      type: object
+      properties:
+        nodeId:
+          type: string
+          description: Unique identifier of the node
+          example: "node-12345-abcde"
+        requiredSlots:
+          type: integer
+          description: Number of slots that were checked
+          example: 5
+        hasCapacity:
+          type: boolean
+          description: Whether the node has sufficient capacity
+          example: true
+
+    ClusterCapacitySummary:
+      type: object
+      properties:
+        totalNodes:
+          type: integer
+          description: Total number of nodes in the cluster
+          example: 5
+        activeNodes:
+          type: integer
+          description: Number of active nodes
+          example: 4
+        totalSlots:
+          type: integer
+          description: Total slots across all nodes
+          example: 200
+        freeSlots:
+          type: integer
+          description: Available slots across all nodes
+          example: 150
+        reservedSlots:
+          type: integer
+          description: Slots currently reserved for tasks
+          example: 30
+        utilizationPercentage:
+          type: number
+          format: double
+          description: Overall cluster utilization percentage
+          example: 25.0
+
+    ConfirmationRequest:
+      type: object
+      properties:
+        message:
+          type: string
+          description: Optional message for the confirmation
+          example: "Task accepted and queued for execution"
+
+    RollbackRequest:
+      type: object
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          description: Reason for rolling back the assignment
+          example: "Node became unavailable before task execution"
+
+    FailureRequest:
+      type: object
+      required:
+        - errorMessage
+      properties:
+        errorMessage:
+          type: string
+          description: Description of the failure
+          example: "Task execution failed due to insufficient memory"
+
+    ErrorResponse:
+      type: object
+      properties:
+        errorCode:
+          type: string
+          description: Machine-readable error code
+          example: "INSUFFICIENT_CAPACITY"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "No nodes available with 15 free slots"
+
+tags:
+  - name: Node Management
+    description: Operations for registering, managing, and monitoring service nodes
+  - name: Service Discovery
+    description: Operations for discovering and querying available services
+  - name: Task Scheduling
+    description: Operations for assigning and managing task execution

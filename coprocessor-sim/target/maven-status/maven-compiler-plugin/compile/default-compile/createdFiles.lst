@@ -1,0 +1,6 @@
+com/sds/coprocessor/TaskExecutor.class
+com/sds/coprocessor/CoprocessorNode.class
+com/sds/coprocessor/model/TaskStatus.class
+com/sds/coprocessor/config/CoprocessorConfig.class
+com/sds/coprocessor/model/Task.class
+com/sds/coprocessor/CoprocessorApplication.class

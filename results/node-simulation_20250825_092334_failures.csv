@@ -1,0 +1,2 @@
+Method,Name,Error,Occurrences
+POST,register_node,CatchResponseError('Registration failed with status 400'),16

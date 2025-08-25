@@ -1,0 +1,31 @@
+[2025-08-24 22:15:18,511] N2305005-MacBook-Air/INFO/locust.main: Starting Locust 2.39.0
+[2025-08-24 22:15:18,513] N2305005-MacBook-Air/INFO/locust.main: Run time limit set to 600 seconds
+[2025-08-24 22:15:18,514] N2305005-MacBook-Air/INFO/locust.runners: Ramping to 500 users at a rate of 25.00 per second
+[2025-08-24 22:15:37,907] N2305005-MacBook-Air/INFO/locust.runners: All users spawned: {"CapacityMonitor": 88, "HighVolumeNodeSimulator": 295, "SDSCapacityReader": 30, "SDSNodeSimulator": 29, "SDSTaskScheduler": 29, "TaskManager": 29} (500 total users)
+[2025-08-24 22:18:59,381] N2305005-MacBook-Air/INFO/locust.main: writing html report to file: results/node-simulation_20250824_221509.html
+[2025-08-24 22:18:59,383] N2305005-MacBook-Air/INFO/locust.main: Shutting down (exit code 1)
+[2025-08-24 22:19:27,752] N2305005-MacBook-Air/INFO/locust.main: Starting Locust 2.39.0
+[2025-08-24 22:19:27,755] N2305005-MacBook-Air/INFO/locust.main: Starting web interface at http://0.0.0.0:8089, press enter to open your default browser.
+[2025-08-24 22:19:50,669] N2305005-MacBook-Air/INFO/locust.runners: Ramping to 550 users at a rate of 50.00 per second
+[2025-08-24 22:20:00,682] N2305005-MacBook-Air/INFO/locust.runners: All users spawned: {"CapacityMonitor": 97, "HighVolumeNodeSimulator": 325, "SDSCapacityReader": 32, "SDSNodeSimulator": 32, "SDSTaskScheduler": 32, "TaskManager": 32} (550 total users)
+[2025-08-24 22:25:02,475] N2305005-MacBook-Air/INFO/locust.main: writing html report to file: sds-load-test-report.html
+[2025-08-24 22:25:02,477] N2305005-MacBook-Air/INFO/locust.main: Shutting down (exit code 1)
+[2025-08-25 09:17:41,438] N2305005-MacBook-Air/INFO/locust.main: Starting Locust 2.39.0
+[2025-08-25 09:17:41,442] N2305005-MacBook-Air/INFO/locust.main: Run time limit set to 600 seconds
+[2025-08-25 09:17:41,442] N2305005-MacBook-Air/INFO/locust.runners: Ramping to 500 users at a rate of 25.00 per second
+[2025-08-25 09:18:00,538] N2305005-MacBook-Air/INFO/locust.runners: All users spawned: {"CapacityMonitor": 88, "HighVolumeNodeSimulator": 295, "SDSCapacityReader": 30, "SDSNodeSimulator": 29, "SDSTaskScheduler": 29, "TaskManager": 29} (500 total users)
+[2025-08-25 09:18:33,461] N2305005-MacBook-Air/INFO/locust.main: writing html report to file: results/node-simulation_20250825_091740.html
+[2025-08-25 09:18:33,462] N2305005-MacBook-Air/INFO/locust.main: Shutting down (exit code 1)
+[2025-08-25 09:23:34,940] N2305005-MacBook-Air/INFO/locust.main: Starting Locust 2.39.0
+[2025-08-25 09:23:34,943] N2305005-MacBook-Air/INFO/locust.main: Run time limit set to 600 seconds
+[2025-08-25 09:23:34,943] N2305005-MacBook-Air/INFO/locust.runners: Ramping to 500 users at a rate of 25.00 per second
+[2025-08-25 09:23:54,015] N2305005-MacBook-Air/INFO/locust.runners: All users spawned: {"CapacityMonitor": 88, "HighVolumeNodeSimulator": 295, "SDSCapacityReader": 30, "SDSNodeSimulator": 29, "SDSTaskScheduler": 29, "TaskManager": 29} (500 total users)
+[2025-08-25 09:33:34,831] N2305005-MacBook-Air/INFO/locust.main: --run-time limit reached, shutting down
+[2025-08-25 09:33:37,253] N2305005-MacBook-Air/INFO/locust.main: writing html report to file: results/node-simulation_20250825_092334.html
+[2025-08-25 09:33:37,256] N2305005-MacBook-Air/INFO/locust.main: Shutting down (exit code 1)
+[2025-08-25 09:37:55,030] N2305005-MacBook-Air/INFO/locust.main: Starting Locust 2.39.0
+[2025-08-25 09:37:55,034] N2305005-MacBook-Air/INFO/locust.main: Run time limit set to 300 seconds
+[2025-08-25 09:37:55,034] N2305005-MacBook-Air/INFO/locust.runners: Ramping to 100 users at a rate of 10.00 per second
+[2025-08-25 09:38:04,063] N2305005-MacBook-Air/INFO/locust.runners: All users spawned: {"CapacityMonitor": 18, "HighVolumeNodeSimulator": 58, "SDSCapacityReader": 6, "SDSNodeSimulator": 6, "SDSTaskScheduler": 6, "TaskManager": 6} (100 total users)
+[2025-08-25 09:38:56,199] N2305005-MacBook-Air/INFO/locust.main: writing html report to file: results/capacity-stress_20250825_093754.html
+[2025-08-25 09:38:56,201] N2305005-MacBook-Air/INFO/locust.main: Shutting down (exit code 1)

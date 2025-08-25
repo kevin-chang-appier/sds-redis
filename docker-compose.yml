@@ -1,0 +1,135 @@
+services:
+  # Redis service for data storage
+  redis:
+    image: redis:7-alpine
+    container_name: sds-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+      - ./config/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    command: redis-server /usr/local/etc/redis/redis.conf
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - sds-network
+    restart: unless-stopped
+
+  # SDS Backend Service
+  sds-backend:
+    build:
+      context: .
+      dockerfile: sds-backend/Dockerfile
+    container_name: sds-backend
+    ports:
+      - "8080:8080"
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_URL=redis://redis:6379
+      - SERVER_PORT=8080
+      - LOGGING_LEVEL_ROOT=INFO
+      - SPRING_PROFILES_ACTIVE=docker
+    volumes:
+      - ./config/backend:/app/config:ro
+      - backend_logs:/app/logs
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - sds-network
+    restart: unless-stopped
+
+  # Coprocessor Simulation 1
+  coprocessor-1:
+    build:
+      context: .
+      dockerfile: coprocessor-sim/Dockerfile
+    container_name: sds-coprocessor-1
+    environment:
+      - SDS_URL=http://sds-backend:8080
+      - NODE_ID=coprocessor-1
+      - TOTAL_SLOTS=40
+      - SERVICE_TYPE=coprocessor
+      - LOGGING_LEVEL_ROOT=INFO
+    volumes:
+      - ./config/coprocessor:/app/config:ro
+      - coprocessor1_logs:/app/logs
+    depends_on:
+      sds-backend:
+        condition: service_healthy
+    networks:
+      - sds-network
+    restart: unless-stopped
+
+  # Coprocessor Simulation 2
+  coprocessor-2:
+    build:
+      context: .
+      dockerfile: coprocessor-sim/Dockerfile
+    container_name: sds-coprocessor-2
+    environment:
+      - SDS_URL=http://sds-backend:8080
+      - NODE_ID=coprocessor-2
+      - TOTAL_SLOTS=40
+      - SERVICE_TYPE=coprocessor
+      - LOGGING_LEVEL_ROOT=INFO
+    volumes:
+      - ./config/coprocessor:/app/config:ro
+      - coprocessor2_logs:/app/logs
+    depends_on:
+      sds-backend:
+        condition: service_healthy
+    networks:
+      - sds-network
+    restart: unless-stopped
+
+  # Coprocessor Simulation 3
+  coprocessor-3:
+    build:
+      context: .
+      dockerfile: coprocessor-sim/Dockerfile
+    container_name: sds-coprocessor-3
+    environment:
+      - SDS_URL=http://sds-backend:8080
+      - NODE_ID=coprocessor-3
+      - TOTAL_SLOTS=40
+      - SERVICE_TYPE=coprocessor
+      - LOGGING_LEVEL_ROOT=INFO
+    volumes:
+      - ./config/coprocessor:/app/config:ro
+      - coprocessor3_logs:/app/logs
+    depends_on:
+      sds-backend:
+        condition: service_healthy
+    networks:
+      - sds-network
+    restart: unless-stopped
+
+volumes:
+  redis_data:
+    driver: local
+  backend_logs:
+    driver: local
+  coprocessor1_logs:
+    driver: local
+  coprocessor2_logs:
+    driver: local
+  coprocessor3_logs:
+    driver: local
+
+networks:
+  sds-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
